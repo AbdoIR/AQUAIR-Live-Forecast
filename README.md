@@ -32,6 +32,12 @@ models/                         Saved model + metadata
 
 ## Data Format
 
+Dataset source:
+
+```text
+https://figshare.com/articles/dataset/AQUAIR_Dataset/28934375/1
+```
+
 Live CSV columns:
 
 ```text

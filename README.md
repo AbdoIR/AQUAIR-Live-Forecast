@@ -1,16 +1,16 @@
 # AQUAIR PM2.5 Forecast + Alarm
 
-Live PM2.5 warning system for a hatchery. The model predicts PM2.5 15 minutes ahead from live sensor history, then sends Telegram alerts when the current or predicted risk is dangerous.
+Live PM2.5 warning system for a hatchery. The model predicts PM2.5 15 minutes ahead from live sensor history, then sends Telegram alerts when the current or predicted PM2.5 risk is dangerous.
 
 ## Main Features
 
 - 15-minute PM2.5 forecasting
-- Live CSV polling from sensor readings
+- Live CSV-based sensor monitoring
 - Warm-up rule: prediction starts after 13 live rows
 - Conservative alarm logic: `risk_pm25 = max(current_pm25, predicted_pm25)`
 - Telegram alerts for dangerous PM2.5
 - React dashboard served by `model_interface.py`
-- Sensor simulator for demo/testing
+- Sensor simulation for local demonstration
 - AI consultation endpoint for dashboard analysis
 
 ## Project Files
@@ -30,13 +30,9 @@ dataset/                        Input datasets
 models/                         Saved model + metadata
 ```
 
-## Data Format
+## Dataset
 
-Dataset source:
-
-```text
-https://figshare.com/articles/dataset/AQUAIR_Dataset/28934375/1
-```
+Dataset source: https://figshare.com/articles/dataset/AQUAIR_Dataset/28934375/1
 
 Live CSV columns:
 
@@ -46,113 +42,91 @@ timestamp(UTC+1),score,temp,humid,co2,voc,pm25,pm10
 
 Production inference uses only live CSV rows. It does not use old training rows as recent context.
 
-## Install
+## Models
 
-```powershell
-pip install -r requirements.txt
-```
-
-## Train Models
-
-Open and run:
-
-```text
-training.ipynb
-```
-
-Models compared:
+Models compared in `training.ipynb`:
 
 - XGBoost
 - Random Forest
 - LightGBM
 
-The best model is saved to:
+The best model artifact and metadata are stored in `models/`.
+
+## How It Works
 
 ```text
-models/best_model.pkl
-models/best_model_metadata.json
-models/model_comparison.json
+Sensor readings
+      |
+      v
+Clean and organize data
+      |
+      v
+Create useful history signals
+      |
+      v
+Train and compare models
+      |
+      v
+Predict PM2.5 in 15 minutes
+      |
+      v
+Show dashboard + send alert if dangerous
 ```
 
-To visualize model results, run:
+## Feature Engineering
+
+The model does not use only the current row. It also looks at recent history.
+
+| Feature idea           | Simple meaning                              |
+| ---------------------- | ------------------------------------------- |
+| Time of day            | Pollution can change depending on the hour  |
+| PM2.5 lag              | What PM2.5 was in previous readings         |
+| CO2 lag                | What CO2 was in previous readings           |
+| Rolling averages       | The recent 30-minute / 1-hour air trend     |
+| Humidity x temperature | Combined effect of humidity and temperature |
+
+The prediction target is PM2.5 shifted 15 minutes into the future.
+
+## Training Process
+
+We used a chronological split because this is time-series data. The models were compared using:
+
+| Metric | Meaning                                   |
+| ------ | ----------------------------------------- |
+| MAE    | Average prediction error                  |
+| RMSE   | Larger penalty for big mistakes           |
+| R2     | How well the model explains PM2.5 changes |
+
+The best model is saved and used by the live interface.
+
+## Live Prediction Rule
 
 ```text
-model_comparison_plots.ipynb
+13 live rows required
+= 12 previous readings + 1 current reading
 ```
 
-## Run Dashboard
+This prevents the system from using old training data as fake live context. In real use, every prediction is built only from the live sensor CSV.
+
+## Run Interface
 
 ```powershell
 python model_interface.py
 ```
 
-Open:
-
-```text
-http://127.0.0.1:8000
-```
-
-## Simulate Sensor Rows
-
-Create enough rows for warm-up:
-
-```powershell
-python simulate_sensors.py --reset --scenario normal --rows 13
-```
-
-Add a dangerous event:
-
-```powershell
-python simulate_sensors.py --scenario high --rows 3
-```
-
-Available scenarios:
-
-```text
-normal, moderate, high, unhealthy
-```
-
-## Telegram Setup
-
-Create `telegram.env`:
-
-```text
-TELEGRAM_BOT_TOKEN=your_bot_token
-TELEGRAM_CHAT_ID=your_chat_id
-HATCHERY_NAME=Azrou hatchery
-ALARM_MIN_PM25=35
-LIVE_SENSOR_CSV=live_sensor.csv
-```
-
-Dry-run check:
-
-```powershell
-python alarm_monitor.py --dry-run
-```
-
-Run continuous monitor:
-
-```powershell
-python alarm_monitor.py --interval-seconds 300
-```
+Open `http://127.0.0.1:8000`.
 
 ## Warning Bands
 
-| PM2.5 ug/m3 | Level |
-|---:|---|
-| 0-12 | Normal / Good |
-| 12-35 | Moderate |
-| 35-55 | High Pollution |
-| 55+ | Unhealthy |
+| PM2.5 ug/m3 | Level          |
+| ----------: | -------------- |
+|        0-12 | Normal / Good  |
+|       12-35 | Moderate       |
+|       35-55 | High Pollution |
+|         55+ | Unhealthy      |
 
 Telegram alerts start at `35 ug/m3` by default.
 
-## Optional AI Consultation
+## Optional Configuration
 
-Add to `telegram.env` if using the dashboard Analyze button:
-
-```text
-NVIDIA_API_KEY=your_api_key
-NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
-NVIDIA_MODEL=nvidia/llama-3.3-nemotron-super-49b-v1.5
-```
+Local settings are stored in `telegram.env`, including Telegram credentials, hatchery name, alarm threshold, live CSV path, and optional AI consultation settings.

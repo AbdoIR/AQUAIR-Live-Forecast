@@ -184,7 +184,7 @@ def load_model_state(live_source=None, history_size=DEFAULT_HISTORY_SIZE):
         train_end = len(df_final) - holdout_size
         model_name, model = make_model()
         model.fit(df_final.loc[: train_end - 1, features], df_final.loc[: train_end - 1, TARGET_COL])
-        model_source = "trained at startup; run train_and_save_model.py for a saved best model"
+        model_source = "trained at startup (models/best_model.pkl could not be loaded)"
 
     source = Path(live_source or os.getenv("LIVE_SENSOR_CSV") or DEFAULT_LIVE_SOURCE)
     return AppState(

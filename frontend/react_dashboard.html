@@ -785,6 +785,11 @@
         const [hitPoints, setHitPoints] = useState([]);
         const tooltipRef = useRef(null);
 
+        function telegramReason(reason) {
+          const text = String(reason);
+          return text.includes("TELEGRAM_BOT_TOKEN") ? "not configured" : text.replace(/\.$/, "");
+        }
+
         async function refresh() {
           const [live, history, summaryData] = await Promise.all([
             jsonFetch("/api/live"),
@@ -795,7 +800,11 @@
           setRows(history.rows);
           setSummary(summaryData);
           if (live.telegram)
-            setStatus(live.telegram.sent ? "Alert sent." : `Prediction ${live.telegram.reason}.`);
+            setStatus(
+              live.telegram.sent
+                ? "Telegram alert sent."
+                : `No Telegram alert (${telegramReason(live.telegram.reason)})`,
+            );
           else setStatus("Prediction refreshed.");
         }
 
